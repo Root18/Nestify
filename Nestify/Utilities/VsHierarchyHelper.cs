@@ -22,13 +22,20 @@ internal static class VsHierarchyHelper
     }
 
     /// <summary>
-    /// Resolves the DTE <see cref="ProjectItem"/> for a file path, or null when it cannot be found.
+    /// Resolves the DTE <see cref="ProjectItem"/> for a file path, or null when it cannot be found
+    /// or is not part of the project ("Show All Files" exposes excluded files as hierarchy nodes).
     /// </summary>
     public static ProjectItem GetProjectItem(IVsHierarchy hierarchy, string path)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!TryGetItemId(hierarchy, path, out var itemId))
             return null;
+
+        if (hierarchy.GetProperty(itemId, (int)__VSHPROPID.VSHPROPID_IsNonMemberItem, out var nonMember) ==
+            VSConstants.S_OK && nonMember is true)
+        {
+            return null;
+        }
 
         hierarchy.GetProperty(itemId, (int)__VSHPROPID.VSHPROPID_ExtObject, out var itemObj);
         return itemObj as ProjectItem;

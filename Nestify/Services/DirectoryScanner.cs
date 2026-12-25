@@ -41,7 +41,19 @@ internal class DirectoryScanner(IAutoNestRuleEngine ruleEngine, IFileNestingServ
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        var files = Directory.GetFiles(directory);
+        string[] files;
+        DirectoryInfo[] subDirectories;
+        try
+        {
+            files = Directory.GetFiles(directory);
+            subDirectories = new DirectoryInfo(directory).GetDirectories();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // One unreadable folder must not abort the whole scan.
+            return;
+        }
+
         var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in files)
         {
@@ -63,18 +75,19 @@ internal class DirectoryScanner(IAutoNestRuleEngine ruleEngine, IFileNestingServ
             var parentItem = VsHierarchyHelper.GetProjectItem(hierarchy, Path.Combine(directory, parentName));
             if (parentItem == null) continue;
 
-            _nestingService.NestFile(childItem, parentItem, hierarchy, storage);
-            nestedCount++;
+            if (_nestingService.NestFile(childItem, parentItem, hierarchy, storage))
+                nestedCount++;
         }
 
-        foreach (var subDir in Directory.GetDirectories(directory))
+        foreach (var subDir in subDirectories)
         {
-            var dirName = Path.GetFileName(subDir);
-            if (dirName.StartsWith(".", StringComparison.Ordinal) ||
-                ExcludedDirectories.Contains(dirName))
+            // Junctions and symlinks can point back up the tree and recurse forever.
+            if (subDir.Name.StartsWith(".", StringComparison.Ordinal) ||
+                ExcludedDirectories.Contains(subDir.Name) ||
+                (subDir.Attributes & FileAttributes.ReparsePoint) != 0)
                 continue;
 
-            ProcessDirectory(subDir, hierarchy, storage, ref nestedCount);
+            ProcessDirectory(subDir.FullName, hierarchy, storage, ref nestedCount);
         }
     }
 }

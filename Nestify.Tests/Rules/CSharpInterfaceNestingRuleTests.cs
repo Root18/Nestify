@@ -97,6 +97,16 @@ namespace Nestify.Tests.Rules
         }
 
         [TestMethod]
+        [DataRow("Con.cs", "Icon.cs")]
+        [DataRow("Mage.cs", "Image.cs")]
+        public void FindParent_WordThatOnlyLooksLikeInterface_ReturnsNull(string fileName, string other)
+        {
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { fileName, other };
+
+            Assert.IsNull(_rule.FindParent(fileName, files));
+        }
+
+        [TestMethod]
         public void FindParent_StartsWithILowercase_IsNotTreatedAsInterface()
         {
             // "item.cs" starts with 'i' lowercase — not an interface pattern
