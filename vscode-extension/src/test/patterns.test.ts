@@ -7,6 +7,7 @@ import {
   mergePatterns,
   removeAutoNestRules,
   removeNestPattern,
+  seedInherited,
   splitChildren
 } from "../patterns";
 
@@ -95,9 +96,26 @@ test("auto-nest rules mirror the Visual Studio rules", () => {
     "${capture}.md",
     "${capture}.min.js",
     "${capture}.bundle.js",
-    "${capture}.bundle.min.js"
+    "${capture}.bundle.min.js",
+    "${capture}.dist.js",
+    "${capture}.dist.min.js",
+    "${capture}.js.map"
   ]) {
     assert.ok(jsChildren.includes(child), child);
   }
   assert.equal(AUTO_NEST_RULES["*.bundle.js"], "${capture}.bundle.min.js");
+});
+
+test("auto-nest rules keep VS Code's default children for the keys they override", () => {
+  assert.ok(splitChildren(AUTO_NEST_RULES["*.ts"]).includes("${capture}.js"));
+  assert.ok(splitChildren(AUTO_NEST_RULES["*.tsx"]).includes("${capture}.ts"));
+  assert.ok(splitChildren(AUTO_NEST_RULES["*.jsx"]).includes("${capture}.js"));
+  assert.ok(splitChildren(AUTO_NEST_RULES["*.js"]).includes("${capture}.d.ts"));
+});
+
+test("seedInherited carries inherited children over without touching existing keys", () => {
+  const effective = { "package.json": "package-lock.json", "a.js": "inherited.js", "b.js": "x.js" };
+  const seeded = seedInherited({ "a.js": "own.js" }, effective, ["package.json", "a.js"]);
+  assert.deepEqual(seeded, { "a.js": "own.js", "package.json": "package-lock.json" });
+  assert.deepEqual(addNestPattern(seeded, "package.json", [".npmrc"])["package.json"], "package-lock.json, .npmrc");
 });
