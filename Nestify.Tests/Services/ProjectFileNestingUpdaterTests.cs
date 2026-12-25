@@ -153,25 +153,34 @@ namespace Nestify.Tests.Services
         }
 
         [TestMethod]
-        public void UpdateNesting_NodeJsProject_ConvertsIncludeItemToContent()
+        public void UpdateNesting_SdkStyleProject_CreatesUpdateItem_AndKeepsFormatting()
         {
-            var projectPath = WriteProject(".njsproj", $"""
-                <Project xmlns="{MsBuildNs}">
-                  <ItemGroup>
-                    <None Include="app.min.js" />
-                  </ItemGroup>
-                </Project>
-                """);
+            var projectPath = WriteProject(".vbproj",
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\r\n\r\n  <PropertyGroup>\r\n" +
+                "    <TargetFramework>net10.0</TargetFramework>\r\n  </PropertyGroup>\r\n\r\n</Project>\r\n");
 
             ProjectFileNestingUpdater.UpdateNesting(
-                projectPath, Path.Combine(_tempDir, "app.min.js"), "app.js", isNesting: true);
+                projectPath, Path.Combine(_tempDir, "Service.vb"), "IService.vb", isNesting: true);
 
-            var doc = XDocument.Load(projectPath);
-            XNamespace ns = MsBuildNs;
-            Assert.IsFalse(doc.Root.Descendants(ns + "None").Any());
-            var item = doc.Root.Descendants(ns + "Content").Single();
-            Assert.AreEqual("app.min.js", item.Attribute("Include")?.Value);
-            Assert.AreEqual("app.js", item.Element(ns + "DependentUpon")?.Value);
+            var text = File.ReadAllText(projectPath);
+            StringAssert.StartsWith(text, "<Project Sdk=\"Microsoft.NET.Sdk\">\r\n\r\n  <PropertyGroup>\r\n");
+            var item = XDocument.Load(projectPath).Root.Descendants("Compile").Single();
+            Assert.AreEqual("Service.vb", item.Attribute("Update")?.Value);
+            Assert.IsNull(item.Attribute("Include"), "Include would duplicate the globbed item");
+            Assert.AreEqual("IService.vb", item.Element("DependentUpon")?.Value);
+        }
+
+        [TestMethod]
+        public void UpdateNesting_NothingToChange_LeavesFileUntouched()
+        {
+            var content = "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <!-- keep -->\n\n</Project>\n";
+            var projectPath = WriteProject(".vbproj", content);
+            var before = File.ReadAllBytes(projectPath);
+
+            ProjectFileNestingUpdater.UpdateNesting(
+                projectPath, Path.Combine(_tempDir, "Readme.md"), null, isNesting: false);
+
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(projectPath));
         }
 
         [TestMethod]

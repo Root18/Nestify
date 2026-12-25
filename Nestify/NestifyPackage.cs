@@ -23,22 +23,25 @@ public sealed class NestifyPackage : AsyncPackage
 
     internal static NestifyOptions Options { get; private set; }
 
+    // Order matters: the first rule that finds an existing parent wins.
+    internal static INestingRule[] CreateRules() =>
+    [
+        new MarkdownNestingRule(),
+        new CSharpInterfaceNestingRule(),
+        new JavaScriptBundleMinNestingRule(),
+        new JavaScriptBundleNestingRule(),
+        new JavaScriptMinNestingRule(),
+        new JavaScriptDistNestingRule(),
+        new SourceMapNestingRule()
+    ];
+
     protected override async Task InitializeAsync(CancellationToken cancellationToken,
         IProgress<ServiceProgressData> progress)
     {
         // Compose the object graph (Composition Root) — no UI thread required for this part.
         IFileValidator fileValidator = new FileValidator();
         IFileNestingService nestingService = new FileNestingService();
-
-        INestingRule[] rules =
-        [
-            new MarkdownNestingRule(),
-            new CSharpInterfaceNestingRule(),
-            new JavaScriptBundleMinNestingRule(),
-            new JavaScriptBundleNestingRule(),
-            new JavaScriptMinNestingRule()
-        ];
-        IAutoNestRuleEngine ruleEngine = new AutoNestRuleEngine(rules);
+        IAutoNestRuleEngine ruleEngine = new AutoNestRuleEngine(CreateRules());
         IDirectoryScanner directoryScanner = new DirectoryScanner(ruleEngine, nestingService);
         ISiblingFileProvider siblingFileProvider = new SiblingFileProvider(fileValidator);
         IDialogService dialogService = new DialogService();

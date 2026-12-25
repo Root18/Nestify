@@ -7,7 +7,8 @@ import {
   mergePatterns,
   NestingPatterns,
   removeAutoNestRules,
-  removeNestPattern
+  removeNestPattern,
+  seedInherited
 } from "./patterns";
 
 const PATTERNS_KEY = "explorer.fileNesting.patterns";
@@ -63,11 +64,14 @@ function patternsAt(
 
 async function updatePatterns(
   resource: vscode.Uri | undefined,
-  transform: (current: NestingPatterns) => Record<string, string>
+  transform: (current: NestingPatterns) => Record<string, string>,
+  keysToWrite: readonly string[] = []
 ): Promise<void> {
   const config = configFor(resource);
   const target = writeTarget();
-  await config.update(PATTERNS_KEY, transform(patternsAt(config, target)), target);
+  const effective = config.get<Record<string, string>>(PATTERNS_KEY) ?? {};
+  const current = seedInherited(patternsAt(config, target), effective, keysToWrite);
+  await config.update(PATTERNS_KEY, transform(current), target);
 }
 
 async function ensureNestingEnabled(resource: vscode.Uri | undefined): Promise<void> {
@@ -92,20 +96,24 @@ async function nestUnder(uri?: vscode.Uri, uris?: vscode.Uri[]): Promise<void> {
     return;
   }
 
-  const selectedNames = files.map((file) => path.basename(file.fsPath));
+  // Bitmask check: symlinked files are reported as File | SymbolicLink.
+  const entries = await vscode.workspace.fs.readDirectory(vscode.Uri.file(directory));
+  const siblings = entries
+    .filter(([, type]) => (type & vscode.FileType.File) !== 0)
+    .map(([name]) => name);
 
-  // Multi-select: any selected file can be the parent of the others.
-  // Single file: pick a sibling from the same folder.
-  let candidates: string[];
-  if (selectedNames.length > 1) {
-    candidates = [...selectedNames].sort((a, b) => a.localeCompare(b));
-  } else {
-    const entries = await vscode.workspace.fs.readDirectory(vscode.Uri.file(directory));
-    candidates = entries
-      .filter(([name, type]) => type === vscode.FileType.File && !selectedNames.includes(name))
-      .map(([name]) => name)
-      .sort((a, b) => a.localeCompare(b));
+  // A multi-selection can include folders, which cannot be nested.
+  const selectedNames = files
+    .map((file) => path.basename(file.fsPath))
+    .filter((name) => siblings.includes(name));
+  if (selectedNames.length === 0) {
+    return;
   }
+
+  // Any sibling can be the parent; with several files selected, so can any of them.
+  const candidates = siblings
+    .filter((name) => selectedNames.length > 1 || name !== selectedNames[0])
+    .sort((a, b) => a.localeCompare(b));
 
   if (candidates.length === 0) {
     void vscode.window.showInformationMessage("Nestify: no sibling files found to nest under.");
@@ -124,7 +132,9 @@ async function nestUnder(uri?: vscode.Uri, uris?: vscode.Uri[]): Promise<void> {
     return;
   }
 
-  await updatePatterns(files[0], (current) => addNestPattern(current, parentName, childNames));
+  await updatePatterns(files[0], (current) => addNestPattern(current, parentName, childNames), [
+    parentName
+  ]);
   await ensureNestingEnabled(files[0]);
 }
 
@@ -162,7 +172,7 @@ async function unnest(uri?: vscode.Uri, uris?: vscode.Uri[]): Promise<void> {
 
 async function autoNest(): Promise<void> {
   const resource = vscode.workspace.workspaceFolders?.[0]?.uri;
-  await updatePatterns(resource, (current) => mergePatterns(current, AUTO_NEST_RULES));
+  await updatePatterns(resource, (current) => mergePatterns(current, AUTO_NEST_RULES), Object.keys(AUTO_NEST_RULES));
   await ensureNestingEnabled(resource);
   void vscode.window.showInformationMessage(
     "Nestify: auto-nest rules applied. Related files now nest automatically as they are created."

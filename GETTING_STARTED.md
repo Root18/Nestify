@@ -65,4 +65,4 @@ Nestify supports 20+ file types:
 
 - Check the [README](https://github.com/Root18/Nestify#readme) for full documentation.
 - Report issues on [GitHub Issues](https://github.com/Root18/Nestify/issues).
-- See [SUPPORT.md](https://github.com/Root18/Nestify/blob/develop/SUPPORT.md) for additional resources.
+- See [SUPPORT.md](https://github.com/Root18/Nestify/blob/main/SUPPORT.md) for additional resources.

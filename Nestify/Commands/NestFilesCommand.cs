@@ -130,34 +130,30 @@ internal sealed class NestFilesCommand
                 return;
             }
 
-            var selectedFileNames = new HashSet<string>(
-                selectedItems.Select(i =>
-                {
-                    ThreadHelper.ThrowIfNotOnUIThread();
-                    return i.Name;
-                }), StringComparer.OrdinalIgnoreCase);
+            if (Package.GetGlobalService(typeof(SVsSolution)) is not IVsSolution solution) return;
+            if (solution.GetProjectOfUniqueName(project.UniqueName, out IVsHierarchy hierarchy) != VSConstants.S_OK ||
+                hierarchy == null)
+            {
+                return;
+            }
 
+            var selectedNames = new List<string>();
+            var descendantNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in selectedItems)
             {
-                CollectDescendantNames(item, selectedFileNames);
+                selectedNames.Add(item.Name);
+                CollectDescendantNames(item, descendantNames);
             }
 
-            List<string> pickerCandidates;
-            if (selectedItems.Count > 1)
+            var pickerCandidates = GetParentCandidates(
+                _siblingFileProvider, directory, selectedNames, descendantNames);
+
+            // Files that exist on disk but are not part of the project cannot be a parent.
+            pickerCandidates.RemoveAll(name =>
             {
-                pickerCandidates = selectedItems
-                    .Select(i =>
-                    {
-                        ThreadHelper.ThrowIfNotOnUIThread();
-                        return i.Name;
-                    })
-                    .ToList();
-                pickerCandidates.Sort(StringComparer.OrdinalIgnoreCase);
-            }
-            else
-            {
-                pickerCandidates = _siblingFileProvider.GetSiblingFiles(directory, selectedFileNames);
-            }
+                ThreadHelper.ThrowIfNotOnUIThread();
+                return VsHierarchyHelper.GetProjectItem(hierarchy, Path.Combine(directory, name)) == null;
+            });
 
             if (pickerCandidates.Count == 0)
             {
@@ -175,13 +171,6 @@ internal sealed class NestFilesCommand
             if (string.IsNullOrEmpty(parentFileName))
                 return;
 
-            if (Package.GetGlobalService(typeof(SVsSolution)) is not IVsSolution solution) return;
-            if (solution.GetProjectOfUniqueName(project.UniqueName, out IVsHierarchy hierarchy) != VSConstants.S_OK ||
-                hierarchy == null)
-            {
-                return;
-            }
-
             var storage = hierarchy as IVsBuildPropertyStorage;
 
             var parentFullPath = Path.Combine(directory, parentFileName);
@@ -189,18 +178,31 @@ internal sealed class NestFilesCommand
             if (parentItem == null)
                 return;
 
+            var failedNames = new List<string>();
             foreach (var item in selectedItems)
             {
                 if (string.Equals(item.Name, parentFileName, StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (WouldCreateNestingCycle(item, parentItem))
                     continue;
-                _nestingService.NestFile(item, parentItem, hierarchy, storage);
+                if (!_nestingService.NestFile(item, parentItem, hierarchy, storage))
+                    failedNames.Add(item.Name);
             }
 
             if (string.Equals(Path.GetExtension(project.FullName), ".njsproj", StringComparison.OrdinalIgnoreCase))
             {
                 project.Save();
+            }
+
+            if (failedNames.Count > 0)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    _package,
+                    "The project system does not support nesting for:\n" + string.Join("\n", failedNames),
+                    "Nestify",
+                    OLEMSGICON.OLEMSGICON_WARNING,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
             }
         }
         catch (Exception ex)
@@ -213,6 +215,24 @@ internal sealed class NestFilesCommand
                 OLEMSGBUTTON.OLEMSGBUTTON_OK,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
         }
+    }
+
+    /// <summary>
+    /// All siblings are offered as parents. With several files selected, any of them can be the
+    /// parent of the others too. Files already nested below the selection would form a cycle.
+    /// </summary>
+    internal static List<string> GetParentCandidates(ISiblingFileProvider siblingFileProvider, string directory,
+        List<string> selectedNames, HashSet<string> descendantNames)
+    {
+        var excluded = new HashSet<string>(descendantNames, StringComparer.OrdinalIgnoreCase);
+        if (selectedNames.Count == 1)
+            excluded.Add(selectedNames[0]);
+
+        // Selected files are offered even if they are config files hidden from the sibling list.
+        return siblingFileProvider.GetSiblingFiles(directory, excluded)
+            .Union(selectedNames.Where(name => !excluded.Contains(name)), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     // Nesting a file under one of its own (transitive) nested children would create a cycle.

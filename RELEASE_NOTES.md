@@ -1,5 +1,27 @@
 # Release Notes
 
+## v1.3 — Web Assets, Images & Multi-Select
+
+### Features
+
+- **Image files** can be nested and unnested: `.ico` `.cur` `.png` `.apng` `.jpg` `.jpeg` `.jfif` `.gif` `.bmp` `.tif` `.tiff` `.svg` `.webp` `.avif` `.jxl` `.heic` `.heif` ([#5](https://github.com/Root18/Nestify/issues/5)).
+- **Auto-nest for dist builds and source maps**, level by level: `module.js` → `module.dist.js` → `module.dist.min.js` → `module.dist.min.js.map`. Works in legacy ASP.NET Web Application projects and SDK-style projects ([#6](https://github.com/Root18/Nestify/issues/6)).
+- Auto-nest processes every selected folder and project, not just the first one.
+
+### Fixes
+
+- **Multi-select "Nest under..." lists all files in the folder** as possible parents, not only the selected ones ([#7](https://github.com/Root18/Nestify/issues/7)).
+- Unnesting in legacy (non-SDK) projects left the file displayed under its old parent. Nestify now offers to reload the project so the tree is correct.
+- Nesting a markdown file in a C# project no longer resets its build action to `None`.
+- Files that are on disk but not part of the project are no longer offered as parents or picked up by Auto-nest.
+- Auto-nest no longer mistakes ordinary words for interfaces (`Con.cs` under `Icon.cs`).
+- Auto-nest skips unreadable folders and directory junctions instead of failing or looping, and reports only files that were really nested.
+- Nestify tells you when a project system rejects nesting instead of doing nothing.
+- The project-file fallback keeps the file's formatting and no longer creates duplicate items in SDK-style projects.
+- Double-clicking the scrollbar of the parent picker no longer confirms the selection.
+
+---
+
 ## v1.2 — Reliability & Safety Update
 
 ### Fixes

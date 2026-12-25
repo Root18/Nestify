@@ -12,18 +12,21 @@ A Visual Studio extension that brings smart file nesting to Solution Explorer. N
 
 ## Features
 
-- **Nest Files** — Manually nest selected files under a parent file using a picker dialog (files must be siblings in the same folder).
+- **Nest Files** — Manually nest one or more selected files under any file in the same folder using a picker dialog.
 - **Unnest Files** — Remove nesting and restore files to the top level. Only files that are actually nested are touched.
 - **Auto-Nest** — Automatically detect parent–child relationships using built-in rules:
   - C# implementations nest under their interfaces (`UserService.cs` → `IUserService.cs`)
   - Minified/bundled JS files nest under their source (`app.min.js` → `app.js`, `app.bundle.js` → `app.js`, `app.bundle.min.js` → `app.bundle.js`)
+  - Dist builds and source maps nest level by level (`app.dist.js` → `app.js`, `app.dist.min.js` → `app.dist.js`, `app.dist.min.js.map` → `app.dist.min.js`)
   - Markdown documentation nests under the matching code file (`UserService.md` → `UserService.cs`; also `.vb`, `.ts`, `.tsx`, `.js`, `.jsx`)
 
-Nesting never changes a file's build action or other item metadata, and Solution Explorer reflects changes immediately — no project reload needed.
+Nesting never changes a file's build action or other item metadata, and Solution Explorer reflects it immediately. Unnesting is immediate in SDK-style projects; legacy (non-SDK) projects redraw the tree only after a reload, which Nestify offers to do for you.
 
 ## Supported File Types
 
-`.cs` `.vb` `.fs` `.js` `.jsx` `.ts` `.tsx` `.mjs` `.mts` `.cjs` `.cts` `.vue` `.css` `.scss` `.less` `.html` `.htm` `.json` `.xml` `.config` `.resx` `.xaml` `.razor` `.cshtml` `.md`
+`.cs` `.vb` `.fs` `.js` `.jsx` `.ts` `.tsx` `.mjs` `.mts` `.cjs` `.cts` `.vue` `.css` `.scss` `.less` `.html` `.htm` `.json` `.xml` `.config` `.resx` `.xaml` `.razor` `.cshtml` `.md` `.map`
+
+Images: `.ico` `.cur` `.png` `.apng` `.jpg` `.jpeg` `.jfif` `.gif` `.bmp` `.tif` `.tiff` `.svg` `.webp` `.avif` `.jxl` `.heic` `.heif`
 
 ## Requirements
 

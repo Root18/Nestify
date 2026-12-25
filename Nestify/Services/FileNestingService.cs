@@ -10,19 +10,14 @@ namespace Nestify.Services;
 
 internal class FileNestingService : IFileNestingService
 {
-    public void NestFile(ProjectItem childItem, ProjectItem parentItem, IVsHierarchy hierarchy,
+    public bool NestFile(ProjectItem childItem, ProjectItem parentItem, IVsHierarchy hierarchy,
         IVsBuildPropertyStorage storage)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var childPath = childItem.FileNames[1];
         var projectPath = childItem.ContainingProject?.FullName;
 
-        // Forcing the None item type is only safe for files that never take part in the
-        // build (markdown docs). Code files must keep their existing build action, otherwise
-        // nesting a .cs file would silently exclude it from compilation.
-        var enforceNoneItemType = IsCSharpProject(projectPath) && IsMarkdownFile(childPath);
-
-        var applied = TrySetDependentUponViaDte(childItem, parentItem.Name, enforceNoneItemType);
+        var applied = TrySetDependentUponViaDte(childItem, parentItem.Name);
 
         if (!applied &&
             storage != null &&
@@ -39,29 +34,20 @@ internal class FileNestingService : IFileNestingService
         if (!displayed)
         {
             var addedItem = TryReparentViaAddFromFile(parentItem.ProjectItems, childPath);
-            if (addedItem != null && IsDisplayedUnder(addedItem, parentItem))
-            {
-                displayed = true;
-                if (enforceNoneItemType && addedItem.Properties != null)
-                {
-                    TrySetPropertyValue(addedItem.Properties, "ItemType", "None");
-                }
-            }
+            displayed = addedItem != null && IsDisplayedUnder(addedItem, parentItem);
         }
 
-        if (!applied && !displayed)
-        {
-            ApplyProjectFileFallback(projectPath, childPath, parentItem.Name, isNesting: true);
-        }
+        return applied || displayed ||
+               ApplyProjectFileFallback(projectPath, childPath, parentItem.Name, isNesting: true);
     }
 
-    public void UnnestFile(ProjectItem childItem, IVsHierarchy hierarchy, IVsBuildPropertyStorage storage)
+    public bool UnnestFile(ProjectItem childItem, IVsHierarchy hierarchy, IVsBuildPropertyStorage storage)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var filePath = childItem.FileNames[1];
         var projectPath = childItem.ContainingProject?.FullName;
 
-        var applied = TrySetDependentUponViaDte(childItem, string.Empty, enforceNoneItemType: false);
+        var applied = TrySetDependentUponViaDte(childItem, string.Empty);
 
         if (!applied &&
             storage != null &&
@@ -83,10 +69,8 @@ internal class FileNestingService : IFileNestingService
             }
         }
 
-        if (!applied && stillNested)
-        {
-            ApplyProjectFileFallback(projectPath, filePath, null, isNesting: false);
-        }
+        return applied || !stillNested ||
+               ApplyProjectFileFallback(projectPath, filePath, null, isNesting: false);
     }
 
     /// <summary>True when the tree currently shows <paramref name="child"/> directly under <paramref name="parent"/>.</summary>
@@ -137,20 +121,22 @@ internal class FileNestingService : IFileNestingService
     }
 
     // Fall back to direct project file manipulation only when project-system update is unavailable.
-    private static void ApplyProjectFileFallback(string projectPath, string itemPath, string parentName,
+    private static bool ApplyProjectFileFallback(string projectPath, string itemPath, string parentName,
         bool isNesting)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         try
         {
-            if (string.IsNullOrEmpty(projectPath) || !File.Exists(projectPath)) return;
-            if (!ProjectFileNestingUpdater.ShouldUseDirectProjectFileFallback(projectPath)) return;
+            if (string.IsNullOrEmpty(projectPath) || !File.Exists(projectPath)) return false;
+            if (!ProjectFileNestingUpdater.ShouldUseDirectProjectFileFallback(projectPath)) return false;
 
             ProjectFileNestingUpdater.UpdateNesting(projectPath, itemPath, parentName, isNesting);
+            return true;
         }
         catch (Exception ex)
         {
             ActivityLog.LogWarning("Nestify", $"Project file fallback failed for '{itemPath}': {ex}");
+            return false;
         }
     }
 
@@ -160,7 +146,7 @@ internal class FileNestingService : IFileNestingService
         return storage.SetItemAttribute(itemId, "DependentUpon", value) == 0;
     }
 
-    private static bool TrySetDependentUponViaDte(ProjectItem item, string value, bool enforceNoneItemType)
+    private static bool TrySetDependentUponViaDte(ProjectItem item, string value)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
@@ -168,11 +154,6 @@ internal class FileNestingService : IFileNestingService
         {
             if (item?.Properties == null)
                 return false;
-
-            if (enforceNoneItemType)
-            {
-                TrySetPropertyValue(item.Properties, "ItemType", "None");
-            }
 
             Property dependentUponProperty;
             try
@@ -194,37 +175,5 @@ internal class FileNestingService : IFileNestingService
         {
             return false;
         }
-    }
-
-    private static bool TrySetPropertyValue(EnvDTE.Properties properties, string propertyName, object value)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-
-        try
-        {
-            var property = properties.Item(propertyName);
-            if (property == null)
-                return false;
-
-            property.Value = value;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private static bool IsCSharpProject(string projectPath)
-    {
-        if (string.IsNullOrEmpty(projectPath))
-            return false;
-
-        return string.Equals(Path.GetExtension(projectPath), ".csproj", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsMarkdownFile(string filePath)
-    {
-        return string.Equals(Path.GetExtension(filePath), ".md", StringComparison.OrdinalIgnoreCase);
     }
 }

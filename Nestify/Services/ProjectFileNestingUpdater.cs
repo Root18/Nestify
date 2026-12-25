@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Nestify.Services;
@@ -30,7 +32,16 @@ internal static class ProjectFileNestingUpdater
 
     public static void UpdateNesting(string projectPath, string itemPath, string parentName, bool isNesting)
     {
-        var doc = XDocument.Load(projectPath);
+        string text;
+        Encoding encoding;
+        using (var reader = new StreamReader(projectPath, new UTF8Encoding(false)))
+        {
+            text = reader.ReadToEnd();
+            encoding = reader.CurrentEncoding;
+        }
+
+        var doc = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
+        var original = doc.ToString(SaveOptions.DisableFormatting);
         var root = doc.Root;
         if (root == null) return;
 
@@ -39,7 +50,6 @@ internal static class ProjectFileNestingUpdater
 
         var projectDir = Path.GetDirectoryName(projectPath);
         var relativePath = PathUtilities.GetRelativePath(projectDir, itemPath);
-        var isNodeJsProject = IsNodeJsProject(projectPath);
 
         // Match the file under any item type (Compile, Content, None, EmbeddedResource,
         // Page, TypeScriptCompile, ...) so an existing item is always reused instead of
@@ -53,22 +63,10 @@ internal static class ProjectFileNestingUpdater
             })
             .ToList();
 
-        var itemElement = isNodeJsProject
-            ? matchingElements.FirstOrDefault(e => e.Name == xns + "Content")
-            : matchingElements.FirstOrDefault(e => e.Name == xns + "None");
-
+        var itemElement = matchingElements.FirstOrDefault(e => e.Name == xns + "None");
         itemElement ??= matchingElements.FirstOrDefault(e => e.Name == xns + "Content");
-        itemElement ??= matchingElements.FirstOrDefault(e => e.Name == xns + "None");
         itemElement ??= matchingElements.FirstOrDefault(e => e.Name == xns + "Compile");
         itemElement ??= matchingElements.FirstOrDefault();
-
-        if (itemElement != null &&
-            isNodeJsProject &&
-            itemElement.Attribute("Include") != null &&
-            itemElement.Name != xns + "Content")
-        {
-            itemElement.Name = xns + "Content";
-        }
 
         if (itemElement == null)
         {
@@ -77,7 +75,7 @@ internal static class ProjectFileNestingUpdater
             // Prefer a group that already holds items of the same type; some project
             // formats use their leading ItemGroups for special purposes, so never
             // blindly append to the first one.
-            var itemType = GetNewItemType(projectPath);
+            var itemType = GetNewItemType(itemPath);
             var itemGroup = root.Elements(xns + "ItemGroup")
                 .FirstOrDefault(g => g.Elements(xns + itemType).Any());
             if (itemGroup == null)
@@ -87,7 +85,9 @@ internal static class ProjectFileNestingUpdater
             }
 
             itemElement = new XElement(xns + itemType);
-            itemElement.SetAttributeValue("Include", relativePath);
+            // SDK-style projects already include the file through globs; a second Include
+            // would break the build with a duplicate item error.
+            itemElement.SetAttributeValue(IsSdkStyle(root) ? "Update" : "Include", relativePath);
             itemGroup.Add(itemElement);
             matchingElements.Add(itemElement);
         }
@@ -113,7 +113,16 @@ internal static class ProjectFileNestingUpdater
             }
         }
 
-        doc.Save(projectPath);
+        if (doc.ToString(SaveOptions.DisableFormatting) == original) return;
+
+        var settings = new XmlWriterSettings
+        {
+            Encoding = encoding,
+            OmitXmlDeclaration = doc.Declaration == null,
+            NewLineChars = text.Contains("\r\n") ? "\r\n" : "\n"
+        };
+        using var writer = XmlWriter.Create(projectPath, settings);
+        doc.Save(writer);
     }
 
     private static bool PathsEqual(string left, string right)
@@ -126,13 +135,20 @@ internal static class ProjectFileNestingUpdater
         return path.Replace('/', Path.DirectorySeparatorChar);
     }
 
-    private static bool IsNodeJsProject(string projectPath)
+    private static bool IsSdkStyle(XElement root)
     {
-        return string.Equals(Path.GetExtension(projectPath), ".njsproj", StringComparison.OrdinalIgnoreCase);
+        return root.Attribute("Sdk") != null ||
+               root.Elements().Any(e => e.Name.LocalName == "Sdk" ||
+                                        (e.Name.LocalName == "Import" && e.Attribute("Sdk") != null));
     }
 
-    private static string GetNewItemType(string projectPath)
+    private static string GetNewItemType(string itemPath)
     {
-        return IsNodeJsProject(projectPath) ? "Content" : "None";
+        return Path.GetExtension(itemPath).ToLowerInvariant() switch
+        {
+            ".vb" or ".fs" or ".py" => "Compile",
+            ".resx" => "EmbeddedResource",
+            _ => "None"
+        };
     }
 }

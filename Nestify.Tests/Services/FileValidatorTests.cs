@@ -40,6 +40,18 @@ namespace Nestify.Tests.Services
          [DataRow(".razor")]
         [DataRow(".cshtml")]
         [DataRow(".md")]
+        [DataRow(".map")]
+        [DataRow(".ico")]
+        [DataRow(".png")]
+        [DataRow(".jpg")]
+        [DataRow(".jpeg")]
+        [DataRow(".gif")]
+        [DataRow(".bmp")]
+        [DataRow(".tif")]
+        [DataRow(".svg")]
+        [DataRow(".webp")]
+        [DataRow(".avif")]
+        [DataRow(".jxl")]
         public void IsSupportedFile_SupportedExtension_ReturnsTrue(string extension)
         {
             Assert.IsTrue(_validator.IsSupportedFile("file" + extension));
@@ -47,7 +59,6 @@ namespace Nestify.Tests.Services
 
         [TestMethod]
         [DataRow(".txt")]
-        [DataRow(".png")]
         [DataRow(".exe")]
         [DataRow(".dll")]
         [DataRow(".yml")]
