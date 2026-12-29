@@ -6,12 +6,13 @@ Nestify builds on VS Code's native file-nesting engine (`explorer.fileNesting.pa
 
 ## Features
 
-- **Nest under...** — Right-click one or more files and pick the parent to nest them under. With multiple files selected, any of them can be the parent.
+- **Nest under...** — Right-click one or more files and pick the parent to nest them under. The parent can be any file in the same folder.
 - **Unnest** — Remove the nesting relationship for the selected files.
 - **Auto-nest** — Apply built-in naming rules so related files nest automatically, now and as new files are created:
   - C# implementations nest under their interfaces (`UserService.cs` → `IUserService.cs`)
   - Markdown documentation nests under the matching code file (`UserService.md` → `UserService.cs`; also `.vb`, `.ts`, `.tsx`, `.js`, `.jsx`)
   - Minified/bundled JS nests under its source (`app.min.js` → `app.js`, `app.bundle.js` → `app.js`, `app.bundle.min.js` → `app.bundle.js`)
+  - Dist builds and source maps nest under their source (`app.dist.js` → `app.js`, `app.js.map` → `app.js`)
 - **Remove auto-nest rules** — Cleanly removes exactly the rules Auto-nest added, leaving your own patterns untouched.
 - **Toggle file nesting** — Switch `explorer.fileNesting.enabled` on or off.
 

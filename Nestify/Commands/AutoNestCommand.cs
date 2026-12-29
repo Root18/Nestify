@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Nestify.Abstractions;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.Design;
 using System.IO;
 using Task = System.Threading.Tasks.Task;
@@ -58,7 +59,6 @@ internal sealed class AutoNestCommand
             return;
         }
 
-
         foreach (SelectedItem item in dte.SelectedItems)
         {
             if (item.Project == null && item.ProjectItem == null) continue;
@@ -77,48 +77,27 @@ internal sealed class AutoNestCommand
             if (dte?.SelectedItems == null || dte.SelectedItems.Count == 0)
                 return;
 
-            Project project = null;
-            string targetDirectory = null;
-
+            // The selection can span several folders and projects.
+            var targets = new Dictionary<string, (Project Project, string Directory)>(
+                StringComparer.OrdinalIgnoreCase);
             foreach (SelectedItem item in dte.SelectedItems)
             {
-                if (item.Project != null)
-                {
-                    project = item.Project;
-                    targetDirectory = Path.GetDirectoryName(project.FullName);
-                    break;
-                }
+                var project = item.Project ?? item.ProjectItem?.ContainingProject;
+                if (project == null) continue;
 
-                if (item.ProjectItem == null) continue;
-                project = item.ProjectItem.ContainingProject;
-                targetDirectory = string.Equals(item.ProjectItem.Kind,
-                    EnvDTE.Constants.vsProjectItemKindPhysicalFolder,
-                    StringComparison.OrdinalIgnoreCase)
-                    ? item.ProjectItem.FileNames[1]
-                    : Path.GetDirectoryName(item.ProjectItem.FileNames[1]);
-                break;
+                var path = item.Project != null ? project.FullName : item.ProjectItem.FileNames[1];
+                if (string.IsNullOrEmpty(path)) continue;
+
+                var directory = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+                if (!Directory.Exists(directory)) continue;
+
+                targets[project.UniqueName + "|" + directory] = (project, directory);
             }
 
-            if (project == null || string.IsNullOrEmpty(targetDirectory) || !Directory.Exists(targetDirectory))
-                return;
-
+            if (targets.Count == 0) return;
             if (Package.GetGlobalService(typeof(SVsSolution)) is not IVsSolution solution) return;
 
-            if (solution.GetProjectOfUniqueName(project.UniqueName, out var hierarchy) != VSConstants.S_OK ||
-                hierarchy == null)
-            {
-                return;
-            }
-
-            var storage = hierarchy as IVsBuildPropertyStorage;
-
-            var nestedCount = ScanWithWaitDialog(targetDirectory, hierarchy, storage);
-
-            if (nestedCount > 0 &&
-                string.Equals(Path.GetExtension(project.FullName), ".njsproj", StringComparison.OrdinalIgnoreCase))
-            {
-                project.Save();
-            }
+            var nestedCount = ScanWithWaitDialog(targets.Values, solution);
 
             VsShellUtilities.ShowMessageBox(
                 _package,
@@ -144,7 +123,7 @@ internal sealed class AutoNestCommand
 
     // Large directory trees are scanned synchronously on the UI thread; show the standard
     // VS wait dialog so the IDE does not appear frozen.
-    private int ScanWithWaitDialog(string directory, IVsHierarchy hierarchy, IVsBuildPropertyStorage storage)
+    private int ScanWithWaitDialog(IEnumerable<(Project Project, string Directory)> targets, IVsSolution solution)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
@@ -164,7 +143,26 @@ internal sealed class AutoNestCommand
 
         try
         {
-            return _directoryScanner.ScanAndNest(directory, hierarchy, storage);
+            var total = 0;
+            foreach (var (project, directory) in targets)
+            {
+                if (solution.GetProjectOfUniqueName(project.UniqueName, out var hierarchy) != VSConstants.S_OK ||
+                    hierarchy == null)
+                {
+                    continue;
+                }
+
+                var count = _directoryScanner.ScanAndNest(directory, hierarchy, hierarchy as IVsBuildPropertyStorage);
+                total += count;
+
+                if (count > 0 && string.Equals(Path.GetExtension(project.FullName), ".njsproj",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    project.Save();
+                }
+            }
+
+            return total;
         }
         finally
         {

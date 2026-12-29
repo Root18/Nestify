@@ -95,6 +95,8 @@ internal sealed class UnnestFilesCommand
             if (Package.GetGlobalService(typeof(SVsSolution)) is not IVsSolution solution) return;
 
             // Resolve the hierarchy per item so multi-project selections unnest correctly.
+            var failedNames = new List<string>();
+            var staleProjects = new Dictionary<Guid, Project>();
             var projectsToSave = new Dictionary<string, Project>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in selectedItems)
             {
@@ -107,7 +109,12 @@ internal sealed class UnnestFilesCommand
                     continue;
                 }
 
-                _nestingService.UnnestFile(item, hierarchy, hierarchy as IVsBuildPropertyStorage);
+                var fileName = item.Name;
+                if (!_nestingService.UnnestFile(item, hierarchy, hierarchy as IVsBuildPropertyStorage))
+                    failedNames.Add(fileName);
+                else if (ProjectItemHelper.IsNestedUnderFile(item) &&
+                         solution.GetGuidOfProject(hierarchy, out var projectGuid) == VSConstants.S_OK)
+                    staleProjects[projectGuid] = project;
 
                 if (string.Equals(System.IO.Path.GetExtension(project.FullName), ".njsproj",
                         StringComparison.OrdinalIgnoreCase))
@@ -120,6 +127,20 @@ internal sealed class UnnestFilesCommand
             {
                 project.Save();
             }
+
+            if (failedNames.Count > 0)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    _package,
+                    "The project system does not support unnesting for:\n" + string.Join("\n", failedNames),
+                    "Nestify",
+                    OLEMSGICON.OLEMSGICON_WARNING,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            }
+
+            if (staleProjects.Count > 0)
+                OfferReload(staleProjects, (IVsSolution4)solution);
         }
         catch (Exception ex)
         {
@@ -130,6 +151,33 @@ internal sealed class UnnestFilesCommand
                 OLEMSGICON.OLEMSGICON_CRITICAL,
                 OLEMSGBUTTON.OLEMSGBUTTON_OK,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+        }
+    }
+
+    // Legacy project systems save the change but never move the node out of its parent, and
+    // removing and re-adding the item would lose its metadata. Only a reload redraws the tree.
+    private void OfferReload(Dictionary<Guid, Project> projects, IVsSolution4 solution)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        var answer = VsShellUtilities.ShowMessageBox(
+            _package,
+            "The files were unnested, but this project type only updates Solution Explorer after a reload.\n" +
+            "Reload the project now?",
+            "Nestify",
+            OLEMSGICON.OLEMSGICON_QUERY,
+            OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+            OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+        if (answer != (int)VSConstants.MessageBoxResult.IDYES)
+            return;
+
+        foreach (var entry in projects)
+        {
+            var projectGuid = entry.Key;
+            entry.Value.Save();
+            ErrorHandler.ThrowOnFailure(solution.UnloadProject(
+                ref projectGuid, (uint)_VSProjectUnloadStatus.UNLOADSTATUS_UnloadedByUser));
+            ErrorHandler.ThrowOnFailure(solution.ReloadProject(ref projectGuid));
         }
     }
 }

@@ -23,6 +23,10 @@ internal class CSharpInterfaceNestingRule : INestingRule
         // ClassName.cs → IClassName.cs
         var interfaceName = "I" + nameWithoutExt + ".cs";
 
-        return availableFiles.Contains(interfaceName) ? interfaceName : null;
+        // The lookup ignores case, so check the real name: Con.cs must not nest under Icon.cs.
+        return availableFiles.TryGetValue(interfaceName, out var actualName) &&
+               actualName[1] == fileName[0]
+            ? actualName
+            : null;
     }
 }

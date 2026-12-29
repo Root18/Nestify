@@ -89,7 +89,7 @@ namespace Nestify.Tests.Services
         public void GetSiblingFiles_OnlyUnsupportedFiles_ReturnsEmptyList()
         {
             File.WriteAllText(Path.Combine(_testDir, "readme.txt"), "");
-            File.WriteAllText(Path.Combine(_testDir, "image.png"), "");
+            File.WriteAllText(Path.Combine(_testDir, "archive.zip"), "");
 
             var exclude = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 

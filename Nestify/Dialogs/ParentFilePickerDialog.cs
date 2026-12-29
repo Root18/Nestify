@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 
@@ -48,6 +49,7 @@ public class ParentFilePickerDialog : Window
             Margin = new Thickness(0, 0, 0, 8),
             ToolTip = "Type to filter files"
         };
+        AutomationProperties.SetName(_filterTextBox, "Filter files");
         _filterTextBox.TextChanged += FilterTextBox_TextChanged;
         _filterTextBox.PreviewKeyDown += FilterTextBox_PreviewKeyDown;
         Grid.SetRow(_filterTextBox, 1);
@@ -58,6 +60,7 @@ public class ParentFilePickerDialog : Window
             SelectionMode = SelectionMode.Single,
             ItemsSource = _allFiles
         };
+        AutomationProperties.SetName(_fileListBox, "Parent file");
         _fileListBox.MouseDoubleClick += FileListBox_MouseDoubleClick;
         Grid.SetRow(_fileListBox, 2);
         grid.Children.Add(_fileListBox);
@@ -151,7 +154,9 @@ public class ParentFilePickerDialog : Window
 
     private void FileListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (_fileListBox.SelectedItem == null) return;
+        // Double-clicking the scrollbar or empty space must not confirm the selection.
+        if (_fileListBox.SelectedItem == null ||
+            ItemsControl.ContainerFromElement(_fileListBox, (DependencyObject)e.OriginalSource) == null) return;
         SelectedFile = _fileListBox.SelectedItem.ToString();
         DialogResult = true;
     }

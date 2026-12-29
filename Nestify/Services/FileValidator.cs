@@ -19,7 +19,9 @@ internal class FileValidator : IFileValidator
             ".json", ".xml", ".config",
             ".resx", ".xaml",
             ".razor", ".cshtml",
-            ".md"
+            ".md", ".map",
+            ".ico", ".cur", ".png", ".apng", ".jpg", ".jpeg", ".jfif", ".gif", ".bmp",
+            ".tif", ".tiff", ".svg", ".webp", ".avif", ".jxl", ".heic", ".heif"
         };
 
     private static readonly HashSet<string> ExcludedFromPicker =

@@ -18,13 +18,13 @@ Feature requests are tracked as GitHub issues. Use the [feature request template
 
 ### Submitting Pull Requests
 
-1. **Fork** the repository and create your branch from `develop`.
+1. **Fork** the repository and create your branch from `main`.
 2. Make your changes in a focused, well-scoped commit.
 3. Ensure the solution builds without errors in Visual Studio 2022+.
 4. Run the unit tests and make sure they all pass (see [Running Tests](#running-tests)).
 5. Add or update tests for any new or changed functionality.
 6. Test the extension in the Visual Studio Experimental Instance.
-7. Open a pull request against the `develop` branch.
+7. Open a pull request against the `main` branch.
 
 ## Development Setup
 

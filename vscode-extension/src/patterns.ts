@@ -11,20 +11,26 @@ export type NestingPatterns = Readonly<Record<string, string>>;
  * Built-in auto-nest rules, mirroring the Visual Studio extension:
  * - C# implementations nest under their interfaces (UserService.cs → IUserService.cs)
  * - Markdown documentation nests under the matching code file (.cs/.vb/.ts/.tsx/.js/.jsx)
- * - Minified/bundled JS nests under its source
+ * - Minified/bundled/dist JS and source maps nest under their source
  *
  * Note: VS Code file nesting is single-level, so app.bundle.min.js nests directly
  * under app.js when app.js exists; the *.bundle.js rule covers the case where the
  * plain source file does not exist.
+ *
+ * A key set in workspace settings replaces VS Code's default value for that key, so the
+ * defaults for these keys (compiled output, .js.map, .d.ts) are repeated here.
  */
 export const AUTO_NEST_RULES: NestingPatterns = {
   "I*.cs": "${capture}.cs",
   "*.cs": "${capture}.md",
   "*.vb": "${capture}.md",
-  "*.ts": "${capture}.md",
-  "*.tsx": "${capture}.md",
-  "*.jsx": "${capture}.md",
-  "*.js": "${capture}.md, ${capture}.min.js, ${capture}.bundle.js, ${capture}.bundle.min.js",
+  "*.ts": "${capture}.js, ${capture}.md",
+  "*.tsx": "${capture}.ts, ${capture}.md",
+  "*.jsx": "${capture}.js, ${capture}.md",
+  "*.js":
+    "${capture}.js.map, ${capture}.min.js, ${capture}.d.ts, ${capture}.md, " +
+    "${capture}.bundle.js, ${capture}.bundle.min.js, ${capture}.dist.js, ${capture}.dist.min.js",
+  "*.css": "${capture}.css.map",
   "*.bundle.js": "${capture}.bundle.min.js"
 };
 
@@ -101,6 +107,25 @@ export function containsAnyChild(
   return Object.values(patterns).some((value) =>
     splitChildren(value).some((child) => fileNames.includes(child))
   );
+}
+
+/**
+ * Copy the effective value of the given keys into a scope that does not define them yet.
+ * Writing a key to a scope hides the value inherited from user settings or VS Code defaults
+ * (e.g. package-lock.json under package.json), so it has to be carried over first.
+ */
+export function seedInherited(
+  patterns: NestingPatterns,
+  effective: NestingPatterns,
+  keys: readonly string[]
+): Record<string, string> {
+  const result: Record<string, string> = { ...patterns };
+  for (const key of keys) {
+    if (!(key in result) && effective[key]) {
+      result[key] = effective[key];
+    }
+  }
+  return result;
 }
 
 /** Merge additional patterns into the base, appending missing children per key. */
