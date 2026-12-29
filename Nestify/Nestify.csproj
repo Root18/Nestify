@@ -85,6 +85,9 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="WebSiteNesting.pkgdef">
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
     <Content Include="Resources\nestify_icon.png">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>

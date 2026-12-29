@@ -28,6 +28,7 @@ Nestify helps keep projects tidy by letting you **nest**, **unnest**, and **auto
 - JavaScript minified bundle nesting (`app.bundle.min.js` → `app.bundle.js`)
 - JavaScript minified nesting (`app.min.js` → `app.js`)
 - JavaScript dist nesting (`app.dist.js` → `app.js`, `app.dist.min.js` → `app.dist.js`)
+- JavaScript nesting in ASP.NET Web Site projects, applied automatically
 - Source map nesting (`app.min.js.map` → `app.min.js`)
 - Markdown documentation nesting (`ClassName.md` → `ClassName.cs`; also pairs with `.vb`, `.ts`, `.tsx`, `.js`, `.jsx`)
 

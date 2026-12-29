@@ -1,0 +1,12 @@
+; Web Site projects have no project file to store DependentUpon in, so Visual Studio nests them by these rules.
+; Rules chain: foo.dist.min.js matches .min.js under foo.dist.js, which matches .dist.js under foo.js.
+[$RootKey$\Projects\{E24C65DC-7377-472B-9ABA-BC803B73C61A}\RelatedFiles\.js]
+"RelationType"=dword:00000001
+
+[$RootKey$\Projects\{E24C65DC-7377-472B-9ABA-BC803B73C61A}\RelatedFiles\.js\.min.js]
+
+[$RootKey$\Projects\{E24C65DC-7377-472B-9ABA-BC803B73C61A}\RelatedFiles\.js\.dist.js]
+
+[$RootKey$\Projects\{E24C65DC-7377-472B-9ABA-BC803B73C61A}\RelatedFiles\.js\.bundle.js]
+
+[$RootKey$\Projects\{E24C65DC-7377-472B-9ABA-BC803B73C61A}\RelatedFiles\.js\.js.map]

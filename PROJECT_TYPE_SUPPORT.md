@@ -105,8 +105,10 @@ Both formats use the same XML structure, ensuring compatibility across all Visua
 
 ## Known Limitations
 
-- Web *Site* projects (opened as a folder, without a project file) have nowhere to store
-  nesting information and are not supported; Web *Application* projects are
+- Web *Site* projects (without a project file) have nowhere to store nesting information, so
+  "Nest under...", "Unnest" and the Auto-nest toggle do not apply to them. Instead,
+  `WebSiteNesting.pkgdef` registers fixed rules that Visual Studio applies on its own:
+  `.min.js`, `.dist.js`, `.bundle.js` and `.js.map` files nest under their `.js` file
 - Legacy (non-SDK) projects redraw Solution Explorer after unnesting only once the project
   is reloaded; Nestify offers the reload
 - Solution folders themselves are not nestable (they're organizational units only)

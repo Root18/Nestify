@@ -6,6 +6,7 @@
 
 - **Image files** can be nested and unnested: `.ico` `.cur` `.png` `.apng` `.jpg` `.jpeg` `.jfif` `.gif` `.bmp` `.tif` `.tiff` `.svg` `.webp` `.avif` `.jxl` `.heic` `.heif` ([#5](https://github.com/Root18/Nestify/issues/5)).
 - **Auto-nest for dist builds and source maps**, level by level: `module.js` → `module.dist.js` → `module.dist.min.js` → `module.dist.min.js.map`. Works in legacy ASP.NET Web Application projects and SDK-style projects ([#6](https://github.com/Root18/Nestify/issues/6)).
+- **ASP.NET Web Site projects** (no project file): Visual Studio nests `.min.js`, `.dist.js`, `.bundle.js` and `.js.map` files automatically once Nestify is installed. Renaming or deleting a parent in Solution Explorer also renames or deletes the files nested under it, as with `.aspx` code-behind files ([#6](https://github.com/Root18/Nestify/issues/6)).
 - Auto-nest processes every selected folder and project, not just the first one.
 
 ### Fixes

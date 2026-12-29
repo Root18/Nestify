@@ -18,6 +18,7 @@ A Visual Studio extension that brings smart file nesting to Solution Explorer. N
   - C# implementations nest under their interfaces (`UserService.cs` → `IUserService.cs`)
   - Minified/bundled JS files nest under their source (`app.min.js` → `app.js`, `app.bundle.js` → `app.js`, `app.bundle.min.js` → `app.bundle.js`)
   - Dist builds and source maps nest level by level (`app.dist.js` → `app.js`, `app.dist.min.js` → `app.dist.js`, `app.dist.min.js.map` → `app.dist.min.js`)
+  - ASP.NET Web Site projects (no project file) get these JavaScript rules automatically; manual nesting is not available there
   - Markdown documentation nests under the matching code file (`UserService.md` → `UserService.cs`; also `.vb`, `.ts`, `.tsx`, `.js`, `.jsx`)
 
 Nesting never changes a file's build action or other item metadata, and Solution Explorer reflects it immediately. Unnesting is immediate in SDK-style projects; legacy (non-SDK) projects redraw the tree only after a reload, which Nestify offers to do for you.
