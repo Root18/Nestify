@@ -11,7 +11,7 @@
         <ReleaseNotes>RELEASE_NOTES.md</ReleaseNotes>
         <Icon>Resources\nestify_icon.png</Icon>
         <PreviewImage>Resources\nestify_preview.gif</PreviewImage>
-        <Tags>Nestify, File Nesting, Visual Studio 2022, Visual Studio 2026, Solution Explorer, Nest Files, Auto-Nest, Unnest, Project Organization, File Management, Productivity, CSharp, JavaScript, TypeScript, VSIX</Tags>
+        <Tags>Nestify;File Nesting;Visual Studio 2022;Visual Studio 2026;Solution Explorer;Nest Files;Auto-Nest;Unnest;Project Organization;File Management;Productivity;CSharp;JavaScript;TypeScript;VSIX</Tags>
     </Metadata>
     <Installation>
         <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0, )">
