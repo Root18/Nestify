@@ -49,4 +49,9 @@ jobs:
 
       - name: Publish to the Visual Studio Marketplace
         if: github.event_name == 'release'
-        run: '& "$env:VS\VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe" publish -payload $env:VSIX -publishManifest vs-publish.json -oidc'
+        # Works around upload failures (VS30063) in VsixPublisher 18.13, the version on the runner.
+        uses: madskristensen/publish-marketplace@13c084dbc985120c3e88f5cb194df3b97f39ad3b # v2.2.3
+        with:
+          extension-file: ${{ env.VSIX }}
+          publish-manifest-file: vs-publish.json
+          oidc: true
