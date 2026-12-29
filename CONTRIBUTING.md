@@ -84,6 +84,15 @@ When contributing, please ensure:
 - Use meaningful commit messages that describe _what_ changed and _why_.
 - Do not introduce new external dependencies unless absolutely necessary.
 
+## Releasing (maintainers)
+
+1. Set the new version in `Nestify/source.extension.vsixmanifest` and `Nestify/Properties/AssemblyInfo.cs`, and update `RELEASE_NOTES.md`.
+2. Publish a GitHub release tagged `v<version>` (for example `v1.3`). The tag must match the manifest version.
+
+The [Release workflow](.github/workflows/release.yml) then builds, tests, attaches `Nestify.vsix` to the release and publishes it to the Visual Studio Marketplace. Drafts, pre-releases and `vscode-v*` tags are not published. Run the workflow manually for a build-and-test dry run.
+
+Publishing uses a Marketplace Trusted Publishing policy (owner `Root18`, repository `Nestify`, workflow `release.yml`), so no token is stored in GitHub.
+
 ## Code of Conduct
 
 This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you agree to abide by its terms.
